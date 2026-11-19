@@ -217,6 +217,12 @@ console.log('\n-- 2. Le poste voyage : c est TOUT le lot du 2026-09-21 --');
   vrai('et le rangement suit', b.range().bpqKioskPage === 'ferrailleur', JSON.stringify(b.range()));
 }
 
+['echantillons', 'shopafer', 'livraison', 'paie'].forEach(function (id) {
+  const b = bac('?poste=' + id + '&code=1234');
+  vrai('le poste « ' + id + ' » passe a l app, avec son code',
+       new RegExp('[?&]kiosque=' + id + '\\b').test(b.src()) && /[?&]code=1234\b/.test(b.src()), b.src());
+});
+
 console.log('\n-- 2 bis. Le code d usine, pour les fenetres qui ne gardent rien --');
 {
   const b = bac('?poste=calendrier&code=1234');

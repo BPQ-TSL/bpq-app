@@ -42,7 +42,7 @@ La coquille n'est donc pas cosmétique : le kiosque en dépend.
 **Contrôle en une commande**, depuis n'importe où :
 
 ```bash
-curl -s https://jeanphilippelavoie16-png.github.io/bpq-app/ | grep -o 'AKfycb[A-Za-z0-9_-]*'
+curl -s https://bpq-tsl.github.io/bpq-app/ | grep -o 'AKfycb[A-Za-z0-9_-]*'
 ```
 
 La deuxième chaîne rendue (celle de l'attribut `src`) doit être celle du déploiement
@@ -64,6 +64,10 @@ d'usine. Le poste ne se choisit plus : l'adresse l'a déjà dit.
 | CNC | `…/bpq-app/?poste=cnckiosque` |
 | **Batching** | `…/bpq-app/?poste=usine` |
 | **Superviseur (TV)** | `…/bpq-app/?poste=calendrier` |
+| Échantillon et billets | `…/bpq-app/?poste=echantillons` |
+| Shop à fer | `…/bpq-app/?poste=shopafer` |
+| Livraison | `…/bpq-app/?poste=livraison` |
+| Station paie | `…/bpq-app/?poste=paie` |
 
 ⚠ Deux ids ne portent pas le nom qu'on dirait : Batching est `usine`, la TV est `calendrier`.
 Ce sont ceux de `KIOSK_POSTES` dans `bpq-planification` — les renommer ici ne renommerait rien

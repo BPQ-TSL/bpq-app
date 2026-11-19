@@ -198,7 +198,11 @@
       var POSTES = { manutention: 'Manutention', production: 'Production',
                      ferrailleur: 'Ferraillage', inspection: 'Inspection',
                      punch: 'Punch', cnckiosque: 'CNC',
-                     usine: 'Batching', calendrier: 'Superviseur' };
+                     usine: 'Batching', calendrier: 'Superviseur',
+                     // Ajoutés le 2026-11-19 : ces quatre postes existaient dans l'app, mais la
+                     // coquille ignorait leur `?poste=` et ouvrait l'app ordinaire à la place.
+                     echantillons: 'Échantillons', shopafer: 'Shop à fer',
+                     livraison: 'Livraison', paie: 'Station paie' };
       var PAGE_KEY = 'bpqKioskPage';
 
       function posteLire() {
