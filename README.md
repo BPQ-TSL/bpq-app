@@ -68,6 +68,7 @@ d'usine. Le poste ne se choisit plus : l'adresse l'a déjà dit.
 | Shop à fer | `…/bpq-app/?poste=shopafer` |
 | Livraison | `…/bpq-app/?poste=livraison` |
 | Station paie | `…/bpq-app/?poste=paie` |
+| Inspection levage | `…/bpq-app/?poste=levage` |
 
 ⚠ Deux ids ne portent pas le nom qu'on dirait : Batching est `usine`, la TV est `calendrier`.
 Ce sont ceux de `KIOSK_POSTES` dans `bpq-planification` — les renommer ici ne renommerait rien
