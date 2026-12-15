@@ -126,6 +126,29 @@ function bac(recherche, rangement, options) {
     visualViewport: null
   };
   if (!o.absente) win.webkitSpeechRecognition = Reco;
+  // Une fausse IndexedDB, asynchrone comme la vraie (la file gardée, 2026-12-15). `o.idb` : la base partagée entre deux
+  // « démarrages » de la coquille — c'est ce qui prouve que la file survit au rechargement.
+  if (o.idb) {
+    win.indexedDB = { open: function () {
+      const req = {};
+      setImmediate(function () {
+        const base = o.idb;
+        req.result = {
+          createObjectStore: function (n) { base[n] = base[n] || {}; },
+          transaction: function (n) { return { objectStore: function () {
+            base[n] = base[n] || {};
+            return {
+              put: function (v, k) { base[n][k] = JSON.parse(JSON.stringify(v)); },
+              get: function (k) { const r = {}; setImmediate(function () { r.result = base[n][k]; if (r.onsuccess) r.onsuccess(); }); return r; }
+            };
+          } }; }
+        };
+        if (!base.__cree) { base.__cree = true; if (req.onupgradeneeded) req.onupgradeneeded(); }
+        if (req.onsuccess) req.onsuccess();
+      });
+      return req;
+    } };
+  }
   win.window = win;
   vm.createContext(win);
   vm.runInContext(script, win);
@@ -296,6 +319,40 @@ console.log('\n-- 3. Le pont avec l app : jeton ET poste --');
 // Ce § exécute le vrai script sur le vrai protocole. Il tient aussi les trois pièges qui ont
 // coûté du temps à l'écrire : l'accusé AVANT le micro, le texte CUMULATIF, et `onend` qui
 // tombe aussi après une erreur.
+// ⚠ ASYNCHRONE (la vraie IndexedDB l'est) : ce § finit après les autres, et le verdict l'attend (`fileGardee`, en bas).
+const fileGardee = (async function () {
+  await new Promise((r) => setImmediate(r));
+  console.log('\n-- 3 ter. La file des gestes survit au redemarrage (2026-12-15) --');
+  // JP : « qu'on ne perde rien à l'enregistrement ». L'app ne peut rien garder : c'est ICI que sa file vit entre deux
+  // chargements. Ce § rejoue le vrai protocole : fg-save, un « redémarrage » (une coquille neuve, la même base), fg-load.
+  const attendre = () => new Promise((r) => setImmediate(r));
+  const base = {};
+  const file = [{ id: 'g_1', quoi: 'inspYn', d: { eepId: 'u1', field: 'conformeAvantCoule', valeur: 'oui' } },
+                { id: 'g_2', quoi: 'inspPhoto', d: { photoId: 'p1', b64: 'QUJD' } }];
+  const b1 = bac('', {}, { idb: base });
+  b1.dire({ bpq: 'fg-save', file: file });
+  await attendre(); await attendre();
+  const b2 = bac('', {}, { idb: base });
+  b2.dire({ bpq: 'fg-load' });
+  await attendre(); await attendre(); await attendre();
+  const rep = b2.renvois()[0];
+  vrai('après un redémarrage, fg-load rend la file gardée', rep && rep.bpq === 'fg-file' && JSON.stringify(rep.file) === JSON.stringify(file),
+       JSON.stringify(rep));
+  b2.dire({ bpq: 'fg-save', file: [] });
+  await attendre(); await attendre();
+  b2.dire({ bpq: 'fg-load' });
+  await attendre(); await attendre(); await attendre();
+  const vide = b2.renvois()[0];
+  vrai('une file vidée (tout est parti) ne revient pas', vide && Array.isArray(vide.file) && vide.file.length === 0, JSON.stringify(vide));
+  // Sans IndexedDB (une vieille WebView) : le repli localStorage garde quand même.
+  const b3 = bac('', {}, {});
+  b3.dire({ bpq: 'fg-save', file: file });
+  const rep3 = b3.dire({ bpq: 'fg-load' });
+  vrai('sans IndexedDB, le repli garde la file', rep3 && rep3.file && rep3.file.length === 2, JSON.stringify(rep3));
+  vrai('le pont de la file répond à la fenêtre qui demande, jamais en diffusion',
+       /source\.postMessage\(\{ bpq: 'fg-file', file: file \}, origine\)/.test(script), 'la réponse fg-file a changé de cible');
+})();
+
 console.log('\n-- 3 bis. La dictee : le pont que l app parle depuis le 2026-10-27 --');
 {
   const b = bac('?poste=inspection');
@@ -420,7 +477,9 @@ if (manif.start_url) {
        'start_url = ' + manif.start_url + ' : sans la mémoire, ?poste= est perdu au lancement');
 }
 
-console.log('\n' + (echecs
-  ? 'verifier-coquille : ' + echecs + ' contrôle(s) en échec.'
-  : 'verifier-coquille : la coquille sert le bon projet, et le poste voyage.'));
-process.exit(echecs ? 1 : 0);
+fileGardee.then(function () {
+  console.log('\n' + (echecs
+    ? 'verifier-coquille : ' + echecs + ' contrôle(s) en échec.'
+    : 'verifier-coquille : la coquille sert le bon projet, le poste voyage, et la file des gestes survit.'));
+  process.exit(echecs ? 1 : 0);
+}, function (e) { console.log('\nverifier-coquille : le banc a levé — ' + ((e && e.stack) || e)); process.exit(1); });

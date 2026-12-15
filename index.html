@@ -501,9 +501,54 @@
       dicMicro.addEventListener('click', dicDemarrer);
       dicFini.addEventListener('click', function () { dicArreter(false); });
 
+      // ═══════════════════════════════════════════════════════════════════════════════════
+      // ⛔ LA FILE DES GESTES GARDÉE ICI — 2026-12-15 (JP : « qu'on ne perde rien à l'enregistrement »)
+      // L'app ne peut rien garder (même raison que le jeton, plus haut) : sa file de gestes pas encore partis — Oui signés,
+      // photos de preuve, prises de kitting — vivait en mémoire et disparaissait à la moindre éviction d'iOS. Elle nous
+      // l'envoie à chaque changement ({ bpq: 'fg-save', file }) ; on la range dans NOTRE IndexedDB (des photos : trop
+      // gros pour localStorage) et on la rend au démarrage ({ bpq: 'fg-load' } → { bpq: 'fg-file', file }).
+      // Comme le jeton : on ne répond qu'à l'origine Google qui demande. On ne lit rien de ce qu'on garde.
+      // Côté app : `_fgGarder_` / `_fgGardeReprendre_` (ui/Js-01 de bpq-planification).
+      // ═══════════════════════════════════════════════════════════════════════════════════
+      var FG_BASE = 'bpqFile', FG_MAGASIN = 'file', FG_CLE = 'file';
+      function fgBase(cb) {
+        try {
+          var req = indexedDB.open(FG_BASE, 1);
+          req.onupgradeneeded = function () { req.result.createObjectStore(FG_MAGASIN); };
+          req.onsuccess = function () { cb(req.result); };
+          req.onerror = function () { cb(null); };
+        } catch (err) { cb(null); }
+      }
+      function fgSauver(file) {
+        var v = { file: Array.isArray(file) ? file : [], le: Date.now() };
+        fgBase(function (db) {
+          if (!db) { try { localStorage.setItem('bpqFile', JSON.stringify(v)); } catch (err) {} return; }
+          try { db.transaction(FG_MAGASIN, 'readwrite').objectStore(FG_MAGASIN).put(v, FG_CLE); } catch (err) {}
+        });
+      }
+      function fgLire(cb) {
+        fgBase(function (db) {
+          if (!db) { try { cb((JSON.parse(localStorage.getItem('bpqFile') || 'null') || {}).file || []); } catch (err) { cb([]); } return; }
+          try {
+            var r = db.transaction(FG_MAGASIN, 'readonly').objectStore(FG_MAGASIN).get(FG_CLE);
+            r.onsuccess = function () { cb((r.result && r.result.file) || []); };
+            r.onerror = function () { cb([]); };
+          } catch (err) { cb([]); }
+        });
+      }
+
       addEventListener('message', function (e) {
         if (!origineGoogle(e.origin)) return;
         if (!e.data) return;
+
+        if (e.data.bpq === 'fg-save') { fgSauver(e.data.file); return; }
+        if (e.data.bpq === 'fg-load') {
+          var source = e.source, origine = e.origin;
+          fgLire(function (file) {
+            try { source.postMessage({ bpq: 'fg-file', file: file }, origine); } catch (err) {}
+          });
+          return;
+        }
 
         if (e.data.bpq === 'reload') {
           splash.classList.remove('hidden');
