@@ -100,3 +100,17 @@ Manutention.
 
 Il ne remplace pas l'essai sur un iPad : ce qui dépend de Safari — `start_url`, la hauteur du
 viewport en standalone — ne se mesure que sur l'appareil.
+
+## La file des gestes gardée ici — 2026-12-15
+
+L'app ne peut rien garder (Safari refuse le stockage à l'iframe d'Apps Script) : sa file de gestes pas encore
+enregistrés — Oui signés, photos de preuve, prises de kitting — disparaissait à la moindre éviction d'iOS. La coquille la
+garde dans son IndexedDB (`bpqFile`, repli `localStorage`) :
+
+| sens | message |
+|---|---|
+| app → coquille | `{ bpq: 'fg-save', file }` à chaque mouvement de la file |
+| app → coquille | `{ bpq: 'fg-load' }` au démarrage |
+| coquille → app | `{ bpq: 'fg-file', file }` à la fenêtre qui demande, sur son origine |
+
+Côté app : `_fgGarder_` / `_fgGardeReprendre_` (ui/Js-01 de bpq-planification). Banc : `node verifier-coquille.cjs` § 3 ter.
