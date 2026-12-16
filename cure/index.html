@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Stations de cure — BPQ</title>
+  <!-- L'APP « STATIONS DE CURE » (2026-12-16, JP : « l'app de station de cure », sur GitHub).
+       Une coquille à part, à côté de celle de l'app (../index.html) : elle n'ouvre QUE la page légère des stations
+       (/exec?cure=1, bpq-planification : StationsCureLegere.js, StationsCurePage.html), plein écran, avec son icône.
+       Elle garde le JETON DE CURE (cure-set / cure-get / cure-clear) : dans une iframe d'un autre site, Safari oublie le
+       stockage de la page légère quand il se ferme, et le NIP revenait ; ici, document de premier niveau, il tient. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Cure">
+  <link rel="apple-touch-icon" href="../icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <style>
+    /* La même mise en page que ../index.html, et pour les mêmes raisons (la bande morte en bas : position absolute et
+       une hauteur mesurée, jamais position:fixed). */
+    html, body { margin: 0; padding: 0; }
+    html { background-color: #0a0a0a; overscroll-behavior: none; }
+    body { background: transparent; overscroll-behavior: none; }
+    #app { position: absolute; top: 0; left: 0; width: 100%; border: 0; background: transparent; display: block; }
+    #splash { position: absolute; top: 0; left: 0; z-index: 2; background: #0a0a0a; width: 100%;
+      display: flex; align-items: center; justify-content: center; transition: opacity 0.45s ease; opacity: 1; }
+    #splash.hidden { opacity: 0; pointer-events: none; }
+    #splash img { width: min(240px, 58vw); height: auto; }
+  </style>
+</head>
+<body>
+  <div id="splash"><img src="../logo_white.png" alt="BPQ"></div>
+  <!-- ⚠ Le déploiement EN SERVICE : le même que ../index.html (verifier-coquille.cjs compare les deux). -->
+  <iframe id="app" title="Stations de cure" allow="clipboard-read; clipboard-write; fullscreen" allowfullscreen></iframe>
+  <script>
+    (function () {
+      var splash = document.getElementById('splash');
+      var app = document.getElementById('app');
+      var EXEC = 'https://script.google.com/macros/s/'
+               + 'AKfycbxOsJhObowJjHXim2cFl4JN6Uzq2eFrj7B0AZmrxhCwr8FtVIS9ur9y9JT1XPqdPdEh/exec';
+      app.src = EXEC + '?cure=1';
+
+      function estStandalone() {
+        if (navigator.standalone === true) return true;
+        try { return matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; }
+      }
+      function fit() {
+        var vv = (window.visualViewport && window.visualViewport.height) || 0;
+        var ih = window.innerHeight || 0;
+        var sc = window.screen || {};
+        var ecran = 0;
+        if (sc.height && sc.width) {
+          var portrait = ih >= (window.innerWidth || 0);
+          ecran = portrait ? Math.max(sc.height, sc.width) : Math.min(sc.height, sc.width);
+        }
+        var h = estStandalone() ? Math.max(vv, ih, ecran) : Math.max(vv, ih);
+        if (!h) return;
+        app.style.height = h + 'px';
+        splash.style.height = h + 'px';
+      }
+      fit();
+      addEventListener('resize', fit);
+      addEventListener('orientationchange', function () { setTimeout(fit, 250); });
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+      setTimeout(fit, 300);
+      setTimeout(fit, 1200);
+
+      function hide() { splash.classList.add('hidden'); }
+      app.addEventListener('load', hide);
+      setTimeout(hide, 7000);
+
+      // Les messages ne viennent que de Google (le bac à sable de la page légère, googleusercontent.com).
+      function origineGoogle(o) {
+        return o === 'https://script.google.com' || /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(o);
+      }
+      // ── Le jeton de cure : une chaîne opaque de 64 chiffres hexadécimaux, rien d'autre ──
+      var CURE_KEY = 'bpqCureJeton';
+      function cureGet() { try { return localStorage.getItem(CURE_KEY) || ''; } catch (e) { return ''; } }
+
+      addEventListener('message', function (e) {
+        if (!origineGoogle(e.origin) || !e.data) return;
+        if (e.data.bpq === 'reload') { splash.classList.remove('hidden'); app.src = app.src; return; }
+        if (e.data.bpq === 'cure-set') {
+          if (typeof e.data.jeton === 'string' && /^[0-9a-f]{64}$/.test(e.data.jeton)) {
+            try { localStorage.setItem(CURE_KEY, e.data.jeton); } catch (err) {}
+          }
+          return;
+        }
+        if (e.data.bpq === 'cure-clear') { try { localStorage.removeItem(CURE_KEY); } catch (err) {} return; }
+        if (e.data.bpq === 'cure-get') {
+          // Réponse à la fenêtre qui a demandé, sur SON origine — jamais en diffusion.
+          try { e.source.postMessage({ bpq: 'cure-jeton', jeton: cureGet() }, e.origin); } catch (err) {}
+          return;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -420,6 +420,53 @@ if (manif.start_url) {
        'start_url = ' + manif.start_url + ' : sans la mémoire, ?poste= est perdu au lancement');
 }
 
+// ═══ 5. L'APP « STATIONS DE CURE » (cure/, 2026-12-16) ═══
+// Une coquille à part qui n'ouvre que la page légère des stations (/exec?cure=1) et garde son jeton de cure. Elle a les
+// deux pannes de la coquille de l'app à craindre : viser un autre déploiement, et répondre à n'importe qui.
+console.log('\n-- 5. L app Stations de cure (cure/) --');
+{
+  const htmlCure = fs.readFileSync(path.join(racine, 'cure', 'index.html'), 'utf8');
+  const manifCure = JSON.parse(fs.readFileSync(path.join(racine, 'cure', 'manifest.webmanifest'), 'utf8'));
+  const scriptCure = (htmlCure.match(/<script>([\s\S]*?)<\/script>/) || [])[1] || '';
+  const ids = (s) => (s.match(/AKfycb[A-Za-z0-9_-]+/g) || []);
+  vrai('elle vise le déploiement EN SERVICE, le même que l app', ids(htmlCure).length === 1 && ids(htmlCure)[0] === EN_SERVICE, ids(htmlCure).join(', '));
+  vrai('elle ouvre la page des stations (?cure=1)', /app\.src = EXEC \+ '\?cure=1'/.test(scriptCure));
+  vrai('jamais un postMessage vers \'*\'', !/postMessage\([^)]*,\s*['"]\*['"]\)/.test(scriptCure));
+  vrai('son manifeste : sa propre portée, fond noir', manifCure.scope === './' && manifCure.theme_color === '#0a0a0a' && manifCure.short_name === 'Cure');
+  // Elle tourne : un faux navigateur, des messages de Google et d'ailleurs.
+  const ecouteurs = [], stock = {}, envoyes = [];
+  const el = () => ({ style: {}, classList: { add() {}, remove() {} }, addEventListener() {}, src: '' });
+  const elements = { splash: el(), app: el() };
+  const nav = {
+    document: { getElementById: (id) => elements[id] || el() },
+    navigator: {}, screen: { height: 844, width: 390 }, innerHeight: 844, innerWidth: 390, matchMedia: () => ({ matches: false }),
+    localStorage: { getItem: (k) => (k in stock ? stock[k] : null), setItem: (k, v) => { stock[k] = String(v); }, removeItem: (k) => { delete stock[k]; } },
+    addEventListener: (t, f) => { if (t === 'message') ecouteurs.push(f); }, setTimeout: () => 0, location: { search: '' },
+  };
+  nav.window = nav;
+  vm.createContext(nav);
+  let erreur = '';
+  try { vm.runInContext(scriptCure, nav); } catch (e) { erreur = e.message; }
+  vrai('son script tourne' + (erreur ? ' — ' + erreur : ''), !erreur);
+  vrai('   … et charge /exec?cure=1', /\/exec\?cure=1$/.test(elements.app.src), elements.app.src);
+  const source = { postMessage: (m, o) => envoyes.push([m, o]) };
+  const poster = (origin, data) => ecouteurs.forEach((f) => f({ origin, data, source }));
+  const J = 'a'.repeat(64), G = 'https://n-abc123-0lu-script.googleusercontent.com';
+  poster(G, { bpq: 'cure-set', jeton: J });
+  vrai('cure-set de Google : le jeton est gardé', stock.bpqCureJeton === J);
+  poster('https://mechant.example', { bpq: 'cure-set', jeton: 'b'.repeat(64) });
+  vrai('cure-set d un autre site : ignoré', stock.bpqCureJeton === J);
+  poster(G, { bpq: 'cure-set', jeton: '<script>' });
+  vrai('cure-set d autre chose qu un jeton : ignoré', stock.bpqCureJeton === J);
+  poster('https://mechant.example', { bpq: 'cure-get' });
+  vrai('cure-get d un autre site : aucune réponse', envoyes.length === 0);
+  poster(G, { bpq: 'cure-get' });
+  vrai('cure-get de Google : le jeton, à la fenêtre qui demande, sur SON origine',
+       envoyes.length === 1 && envoyes[0][0].bpq === 'cure-jeton' && envoyes[0][0].jeton === J && envoyes[0][1] === G, JSON.stringify(envoyes));
+  poster(G, { bpq: 'cure-clear' });
+  vrai('cure-clear : le jeton est oublié', !('bpqCureJeton' in stock));
+}
+
 console.log('\n' + (echecs
   ? 'verifier-coquille : ' + echecs + ' contrôle(s) en échec.'
   : 'verifier-coquille : la coquille sert le bon projet, et le poste voyage.'));

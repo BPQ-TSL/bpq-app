@@ -100,3 +100,14 @@ Manutention.
 
 Il ne remplace pas l'essai sur un iPad : ce qui dépend de Safari — `start_url`, la hauteur du
 viewport en standalone — ne se mesure que sur l'appareil.
+
+## L'app « Stations de cure » — `cure/` (2026-12-16)
+
+`https://bpq-tsl.github.io/bpq-app/cure/` : une coquille à part, avec son manifeste et son nom (« Cure »), qui n'ouvre que
+la page légère des stations de cure (`/exec?cure=1`, dans `bpq-planification` : `StationsCureLegere.js`,
+`StationsCurePage.html`). Elle vise le même déploiement que `index.html` — `verifier-coquille.cjs` § 5 compare les deux.
+
+Elle garde le **jeton de cure** (`cure-set` / `cure-get` / `cure-clear`) : dans une iframe d'un autre site, Safari oublie le
+stockage de la page légère quand il se ferme, et le NIP revenait. Ici, document de premier niveau, le jeton tient. Elle
+n'écoute que l'origine de Google, ne garde qu'une chaîne de 64 chiffres hexadécimaux, et ne répond qu'à la fenêtre qui
+demande ; la page légère, elle, n'envoie le jeton qu'à `https://bpq-tsl.github.io`.
